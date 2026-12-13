@@ -1,334 +1,142 @@
-# 🏙️ GeoVal — AI-Powered Real Estate Valuation Platform
+# GeoVal
 
-<div align="center">
+[![Tests](https://github.com/Silence91169/GeoVal/actions/workflows/tests.yml/badge.svg)](https://github.com/Silence91169/GeoVal/actions/workflows/tests.yml)
 
-![Python](https://img.shields.io/badge/Python-3.8+-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)
-![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?style=for-the-badge&logo=scikit-learn&logoColor=white)
-![Pandas](https://img.shields.io/badge/Pandas-150458?style=for-the-badge&logo=pandas&logoColor=white)
-![Plotly](https://img.shields.io/badge/Plotly-3F4F75?style=for-the-badge&logo=plotly&logoColor=white)
-![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)
+GeoVal is an educational Streamlit application for exploring Bangalore property-price estimates from committed Random Forest and Decision Tree artifacts. It demonstrates a small ML inference product, model-integrity checks, interactive sensitivity analysis, and an optional LLM-written explanation.
 
-<br/>
+> GeoVal is not an appraisal and does not provide financial, legal, tax, or investment advice. It has no live listings, verified comparable sales, title records, or current market feed. The underlying historical dataset is not included in this repository.
 
+![GeoVal prediction interface](assets/image1.png)
 
-**Institutional-grade property valuations powered by Random Forest ML**
+## What is verified
 
-[Features](#-features) • [Installation](#-installation) • [Usage](#-usage) • [Architecture](#-high-level-architecture) • [Roadmap](#-roadmap)
+- The four committed pickle files match recorded SHA-256 values before any deserialization occurs.
+- The artifacts load with their recorded scikit-learn version, `1.8.0`.
+- The Random Forest and Decision Tree accept the declared feature schema: `location`, `total_sqft`, `bath`, `bhk`.
+- The label encoder contains 765 location strings, and the UI only permits known values.
+- A deterministic regression input—Whitefield, 1,200 sq ft, 2 bath, 3 BHK—produces stable checked predictions for both models.
+- The Streamlit app renders, generates a valuation, and produces local valuation notes without an API key or network request.
+- Runtime dependencies are pinned and audited in CI.
 
-</div>
+These checks prove artifact integrity and application behavior. They do **not** reproduce model quality.
 
----
+## Historical metric provenance
 
-## 📖 Project Description
+The saved notebook output reports the following results from a random 80/20 split:
 
-**GeoVal** is an intelligent real estate valuation platform that leverages machine learning to deliver accurate property price predictions for Bangalore's housing market. Built with a Random Forest Regressor trained on 13,000+ property listings, GeoVal provides instant valuations with 76% R² accuracy and a mean absolute error of ₹23.2 Lakhs.
+| Model | Notebook-reported R² | Notebook-reported MAE |
+|---|---:|---:|
+| Random Forest | 76.04% | ₹23.26 lakhs |
+| Decision Tree | 56.65% | ₹28.68 lakhs |
 
-The platform combines comprehensive data engineering (outlier removal, feature engineering, label encoding) with an intuitive Streamlit interface to serve investors, developers, and real estate advisors. GeoVal covers 240+ micro-markets across Bangalore and delivers predictions in under 5 seconds with ±10% confidence bands.
+These are historical, unverified results—not current reproduced benchmarks:
 
-**Key Differentiators:**
-- 🎯 Production-grade ML pipeline with proper train/test split validation
-- 📊 Interactive price sensitivity analysis with multi-dimensional visualizations
-- 🏙️ Granular location encoding for neighborhood-level precision
-- 🚀 Real-time valuation with market-range estimates (low/high bounds)
+- `data/housing.csv` is absent, so the split and metrics cannot be rerun from this repository.
+- The current artifacts were regenerated in a later commit, without a result manifest tying their hashes to the notebook output.
+- Target-derived price-per-square-foot outlier filtering occurs before the train/test split, which can make the held-out estimate optimistic.
 
----
+The UI labels these values as notebook-reported. Replace them only after the source dataset is restored, preprocessing is fit on training data alone, and a result manifest records the dataset, split, code, environment, and artifact hashes.
 
-## Screenshots
+## Architecture
 
-![Platform View 1](assets/image1.png)
-
-
-<br/>
-
-
-![Platform View 2](assets/image2.png)
-
-## 🌐 Live Services
-
-| Layer        | Platform   | Link                        |
-|--------------|------------|-----------------------------|
-| Application  | Streamlit  | https://geo-val.streamlit.app/ |
-| Repository   | GitHub     | [Gen-AI---Capstone](https://github.com/Yash990-bit/Gen-AI---Capstone) |
-
----
-
-## 📁 Repository Structure
-
-```
-Gen-AI---Capstone/
-├── app.py                          # Main Streamlit application
-├── requirements.txt                # Python dependencies
-├── README.md                       # Project documentation
-├── assets/
-│   └── style.css                   # Additional styling assets
-├── data/
-│   └── housing.csv                 # Bangalore housing dataset (13,320 records)
-├── models/
-│   ├── trained_model.pkl           # Serialized Random Forest model
-│   ├── label_encoder.pkl           # Location label encoder
-│   └── columns.pkl                 # Feature column names
-└── notebook/
-    └── EDA_and_training.ipynb     # EDA, feature engineering & model training
+```mermaid
+flowchart LR
+    UI[Streamlit UI] --> VERIFY[SHA-256 verification]
+    VERIFY --> MODELS[scikit-learn 1.8 artifacts]
+    UI --> FEATURES[Named pandas feature frame]
+    FEATURES --> MODELS
+    MODELS --> RESULT[Price estimate + illustrative sensitivity]
+    RESULT --> LOCAL[Local factual notes]
+    RESULT -. GROQ_API_KEY set .-> LLM[Optional Groq explanation]
 ```
 
----
+The displayed ±10% band is an illustration, not a statistical confidence interval.
 
-## 🛠️ Tech Stack
+## Quick start
 
-### **Core Technologies**
-- **Python 3.8+** — Primary language
-- **Streamlit** — Interactive web application framework
-- **scikit-learn** — Machine learning (Random Forest Regressor)
-- **Pandas** — Data manipulation and cleaning
-- **NumPy** — Numerical computing
+Requirements: Python 3.13 and Git.
 
-### **Libraries & Tools**
-- **Plotly** — Interactive visualizations (price sensitivity charts)
-- **Matplotlib** — Static plotting for notebooks
-- **Seaborn** — Statistical data visualization
-- **Pickle** — Model serialization
-
----
-
-## 🏗️ Architecture
-
-![System Design](assets/system_design.png)
-
-**Flow:**
-1. **Data ingestion** from `housing.csv`
-2. **EDA & feature engineering** in `EDA_and_training.ipynb`
-3. **Model training** (Random Forest) with 76% R² accuracy
-4. **Artifact serialization** to `models/` directory
-5. **Streamlit app** (`app.py`) loads artifacts on startup
-6. User inputs property details → model predicts price → results displayed with confidence bands
-
----
-
-## ✨ Features
-
-### **AI Valuation Engine**
-- ⚡ Sub-second property price predictions
-- 🎯 76% R² accuracy (mean absolute error: ₹23.2 Lakhs)
-- 📍 Coverage across 240+ Bangalore micro-markets
-- 🔄 ±10% confidence interval (market low/high estimates)
-- 📊 Price per square foot calculation
-
-### **Agentic AI Advisory**
-- 🤖 **Agentic Workflow**: Autonomous multi-node orchestration using LangGraph.
-- 📚 **RAG Market Intelligence**: Retrieval-Augmented Generation utilizing Chroma/FAISS for real-time real estate trends.
-- 🧠 **Explicit State Management**: State tracking across valuation, context retrieval, and reporting steps.
-- 🎯 **Hallucination Control**: Strategically prompted (Llama 3.3 70B via Groq) with low temperature parameters for deterministic output.
-
-### **Interactive UI**
-- 🏠 Four-page navigation (Home, Dashboard, AI Valuation, Analytics)
-- 🎨 Modern dark-themed interface with emerald accent colors
-- 📱 Responsive layout optimized for wide screens
-- 🔧 Sidebar-based property configuration (location, sqft, BHK, bathrooms)
-
-### **Market Intelligence**
-- 📈 Price sensitivity analysis (BHK/Bath configuration impact)
-- 🧠 Feature importance breakdown (location, sqft, BHK, bath)
-- 📉 Interactive Plotly charts with hover data
-- 🏘️ Location-specific market dynamics
-
-### **Data Engineering**
-- 🧹 Automated outlier removal using mean ± 1 standard deviation
-- 🔄 Range-to-numeric conversion for square footage
-- 🏷️ Label encoding for 242 location categories
-- ✂️ Filtering for minimum viable properties (300 sqft per BHK)
-
-### **Platform Capabilities**
-- 💾 Cached model loading for performance optimization
-- 📊 Comprehensive dashboard with KPI metrics
-- 🔍 Feature importance visualization (bar charts)
-- 🗺️ Geospatial market structure insights
-
----
-
-## 🚀 Installation
-
-### **Prerequisites**
-- Python 3.8 or higher
-- pip package manager
-- Virtual environment (recommended)
-
-### **Setup Instructions**
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/Yash990-bit/Gen-AI---Capstone.git
-   cd Gen-AI---Capstone
-   ```
-
-2. **Create virtual environment** *(optional but recommended)*
-   ```bash
-   python -m venv venv
-   source venv/bin/activate  
-   ```
-
-3. **Install dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. **Train the model** *(if model files don't exist)*
-   
-   Open and run `notebook/EDA_and_training.ipynb` to:
-   - Load and clean the housing dataset
-   - Perform feature engineering
-   - Train the Random Forest model
-   - Serialize artifacts to `models/` directory
-
-   **Expected outputs:**
-   - `models/trained_model.pkl`
-   - `models/label_encoder.pkl`
-   - `models/columns.pkl`
-
-5. **Verify installation**
-   ```bash
-   python -c "import streamlit; import sklearn; import plotly; print('✅ All dependencies installed')"
-   ```
-
----
-
-## ⚙️ Environment Variables
-
-This project does not require environment variables. All configurations are hardcoded or derived from the dataset.
-
-**Optional Customizations** (modify in `app.py`):
-- `st.set_page_config()` — Page title, icon, layout
-- Model paths in `load_artifacts()` function
-- Dataset path in notebook (currently `../data/housing.csv`)
-
----
-
-## 📘 Usage Guide
-
-### **Running the Application**
-
-1. **Start the Streamlit server**
-   ```bash
-   streamlit run app.py
-   ```
-
-2. **Access the application**
-   - Default URL: `http://localhost:8501`
-   - The app will automatically open in your browser
-
-### **Navigation**
-
-**Home Page:**
-- Platform overview and feature showcase
-- Quick CTA to start valuation
-
-**Dashboard:**
-- Model performance metrics (R² score, MAE, market coverage)
-- Feature importance visualization
-- Model health summary
-
-**AI Valuation:**
-- Configure property details in sidebar:
-  - Location (dropdown of 242+ areas)
-  - Total square footage (300-10,000 sqft)
-  - BHK (1-10 bedrooms)
-  - Bathrooms (1-10)
-- Click "Generate Valuation" to get:
-  - Predicted price (Lakhs)
-  - Market low/high estimates
-  - Price per square foot
-  - Price sensitivity chart (BHK/Bath variations)
-
-**Analytics:**
-- Detailed feature importance breakdown
-- Model architecture insights
-- Performance benchmarks
-
-### **Example API Usage** *(programmatic access)*
-
-```python
-import pickle
-import numpy as np
-
-
-model = pickle.load(open('models/trained_model.pkl', 'rb'))
-label_encoder = pickle.load(open('models/label_encoder.pkl', 'rb'))
-
-location = 'Whitefield'
-total_sqft = 1200
-bath = 2
-bhk = 3
-
-loc_encoded = label_encoder.transform([location])[0]
-features = np.array([[loc_encoded, total_sqft, bath, bhk]])
-
-prediction = model.predict(features)[0]
-print(f"Predicted Price: ₹{prediction:.2f} Lakhs")
+```bash
+git clone https://github.com/Silence91169/GeoVal.git
+cd GeoVal
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+streamlit run app.py
 ```
 
-### **Running Tests**
+Open `http://localhost:8501`.
 
-No formal test suite is included. To validate the model:
+The valuation and local notes work offline. To enable an optional Groq-written explanation:
 
-1. Open `notebook/EDA_and_training.ipynb`
-2. Run all cells to see:
-   - Model accuracy: **76.04% R²**
-   - Mean absolute error: **₹23.26 Lakhs**
+```bash
+export GROQ_API_KEY="your-key"
+streamlit run app.py
+```
 
----
+When enabled, the selected location and property inputs are sent to Groq. The API key is read from the environment, is git-ignored, and is not included in the prompt or application output.
 
-## 🗺️ Roadmap
+## Tests and audit
 
-### **Planned Features**
-- [ ] Add user authentication for saved valuations
-- [ ] Implement historical price trend analysis
-- [ ] Integrate map-based location selector (Folium/Google Maps)
-- [ ] Support for comparative market analysis (CMA)
-- [ ] Add PDF report generation for valuations
-- [ ] Expand to other Indian metro cities (Mumbai, Delhi, Pune)
-- [ ] Build REST API for external integrations
-- [ ] Add model retraining pipeline with updated data
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pip_audit -r requirements.txt
+python -m pytest -q
+```
 
-### **Known Issues**
-- Location dropdown can be slow with 240+ options (consider search/autocomplete)
-- Model doesn't handle locations outside training data gracefully
-- No mobile optimization (layout is wide-screen focused)
-- Price sensitivity chart legends can overlap with small screen sizes
+CI repeats the runtime dependency audit and test suite on every push and pull request with read-only repository permissions and immutable action revisions.
 
-### **Technical Debt**
-- Refactor CSS from inline to external stylesheet (`assets/style.css`)
-- Add logging for prediction errors
-- Implement model versioning system
-- Add data validation for user inputs
+The tests cover:
 
----
+- exact checksums and rejection of modified/unregistered files before deserialization;
+- model/schema compatibility and deterministic prediction fixtures;
+- unknown-location rejection and working-directory-independent paths;
+- offline/failure-safe explanation generation without credential leakage;
+- Streamlit rendering, valuation, and local-report journeys.
 
-## 👥 Authors / Main Contributors
+## Artifact security
 
-### **Main Contributors**
-- **Yash** — [@Yash990-bit](https://github.com/Yash990-bit)
-- **Shitanshu** — [@Silence91169](https://github.com/Silence91169)
-- **Shivam** — [@ShivamDixit20](https://github.com/ShivamDixit20)
-- **Keshav** - [@keshavgoel2101](https://github.com/keshavgoel2101)
+Python pickle can execute code while loading. GeoVal therefore verifies exact committed SHA-256 values before deserialization. If a model is intentionally retrained, review its provenance and pickle opcodes, update the result manifest, then update the allow-list in `artifacts.py` in the same reviewed change.
 
----
+A static `pickletools` review on 13 December 2026 found only NumPy and scikit-learn global references in the approved artifacts. The checksum gate remains necessary because opcode review alone does not make arbitrary pickle safe.
 
+Current approved hashes:
 
----
+| Artifact | SHA-256 |
+|---|---|
+| `columns.pkl` | `957e263e1136849012db040ef10dabbd20fc512747252b6c2087dbf500ec31b6` |
+| `decision_tree_model.pkl` | `c3592bd377891f1d1aadf47449b4a3528ae8aaa2f6a8ac87740dbd8ffa283f57` |
+| `label_encoder.pkl` | `d54190b1ce5fef2b7c5df18463c18accfee561f89d7ebe19b39105511c95de2c` |
+| `trained_model.pkl` | `98a7ff992a630db7f5a608542fbf0a3e5a4d97900c1ce8bb057a27219cc4a152` |
 
-## 🙏 Acknowledgments
+## Repository structure
 
-- Dataset sourced from Bangalore housing market data
-- Built with [Streamlit](https://streamlit.io/) framework
-- ML powered by [scikit-learn](https://scikit-learn.org/)
-- Visualizations via [Plotly](https://plotly.com/)
+```text
+GeoVal/
+├── app.py                         Streamlit interface
+├── agent.py                       offline notes + optional Groq explanation
+├── artifacts.py                   checksums, loading, schema, prediction
+├── model_manifest.json            artifact/runtime and metric provenance
+├── models/                        committed scikit-learn 1.8 artifacts
+├── notebook/EDA_and_training.ipynb historical training notebook/output
+├── tests/                         integrity, inference, agent, and UI tests
+├── requirements.txt               pinned runtime dependencies
+└── requirements-dev.txt           test and audit tools
+```
 
----
+Generated Chroma files and their unsourced static “market intelligence” were removed from the runtime path. GeoVal does not claim real-time RAG or current market knowledge.
 
-<div align="center">
+## Deployment status
 
-**[⬆ Back to Top](#-geoval--ai-powered-real-estate-valuation-platform)**
+The historical Streamlit URL, `https://geo-val.streamlit.app/`, redirected through Streamlit authentication when checked on 13 December 2026; it is not currently a verified public recruiter demo. Run locally using the steps above until a public deployment is deliberately configured and smoke-tested.
 
-Made with 💚 by the GeoVal Team
+## Contributors and attribution
 
-</div>
+GeoVal is a group project. Preserve the repository history and credit all contributors:
+
+- Yash Raghubanshi — [@Yash990-bit](https://github.com/Yash990-bit)
+- Shitanshu Kumar Singh — [@Silence91169](https://github.com/Silence91169)
+- Shivam Dixit — [@ShivamDixit20](https://github.com/ShivamDixit20)
+- Keshav Goyal — [@keshavgoel2101](https://github.com/keshavgoel2101)
+
+No license file is currently included; do not infer licensing from an old badge.
