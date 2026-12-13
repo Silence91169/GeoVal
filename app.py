@@ -1,10 +1,8 @@
 import streamlit as st
-import pickle
-import numpy as np
 import pandas as pd
 import plotly.express as px
-import plotly.graph_objects as go
 from agent import get_advisory
+from artifacts import ArtifactIntegrityError, load_model_bundle, predict_price
 
 st.set_page_config(
     page_title="PropAI: Intelligent Real Estate",
@@ -39,19 +37,17 @@ st.markdown(
 @st.cache_resource
 def load_artifacts():
     try:
-        model = pickle.load(open('models/trained_model.pkl', 'rb'))
-        label_encoder = pickle.load(open('models/label_encoder.pkl', 'rb'))
-        columns = pickle.load(open('models/columns.pkl', 'rb'))
-        # Attempt to load a Decision Tree model if it exists
-        try:
-            dt_model = pickle.load(open('models/decision_tree_model.pkl', 'rb'))
-        except FileNotFoundError:
-            dt_model = None
-        return model, dt_model, label_encoder, columns
-    except FileNotFoundError:
-        st.error("Model files not found. Please run the training notebook first.")
-        return None, None, None, None
-model, dt_model, label_encoder, columns = load_artifacts()
+        return load_model_bundle()
+    except ArtifactIntegrityError as exc:
+        st.error(f"Model integrity check failed: {exc}")
+        return None
+
+
+bundle = load_artifacts()
+model = bundle.random_forest if bundle else None
+dt_model = bundle.decision_tree if bundle else None
+label_encoder = bundle.label_encoder if bundle else None
+columns = bundle.columns if bundle else None
 
 if label_encoder is not None and columns is not None:
     locations = list(label_encoder.classes_)
@@ -81,22 +77,12 @@ if label_encoder is not None and columns is not None:
             bath = st.number_input("🚿 Bath", min_value=1, max_value=10, value=2)
             
         st.markdown("<br>", unsafe_allow_html=True)
-        predict_clicked = st.button("Predict Price", type="primary", use_container_width=True)
+        predict_clicked = st.button("Predict Price", type="primary", width="stretch")
 
     with col2:
         tab1, tab2, tab3 = st.tabs(["💵 Valuation", "📊 Insights", "🤖 AI Advisor"])
         with tab1:
             if predict_clicked:
-                try:
-                    if location in label_encoder.classes_:
-                        loc_encoded = label_encoder.transform([location])[0]
-                    else:
-                        st.warning("Location not found in training data. Using 'other'.")
-                        loc_encoded = label_encoder.transform(['other'])[0]
-                except:
-                    loc_encoded = 0
-
-                features = np.array([[loc_encoded, total_sqft, bath, bhk]])
                 # Choose model based on user selection
                 selected_model = model
                 if 'model_choice' in locals() and model_choice == 'Decision Tree':
@@ -105,18 +91,27 @@ if label_encoder is not None and columns is not None:
                     else:
                         st.warning("Decision Tree model not found on disk. Falling back to Random Forest.")
 
-                prediction = selected_model.predict(features)[0]
+                prediction = predict_price(
+                    selected_model,
+                    label_encoder,
+                    columns,
+                    location=location,
+                    total_sqft=total_sqft,
+                    bath=bath,
+                    bhk=bhk,
+                )
                 
                 st.markdown(
                     f"""
                     <div style="background: rgba(255, 255, 255, 0.05); padding: 25px; border-radius: 12px; border: 1px solid rgba(0, 255, 255, 0.2); text-align: center;">
                         <h4 style="margin: 0; color: #aaa;">Estimated Value</h4>
                         <h1 style="color: #00e676; margin: 10px 0; font-size: 3em;">₹ {prediction:.2f} <span style="font-size: 0.5em; color: #e0e0e0; font-weight: 500;">Lakhs</span></h1>
-                        <p style="margin: 0; color: #ccc;"><strong>Market Range:</strong> ₹ {prediction * 0.9:.2f}L – ₹ {prediction * 1.1:.2f}L</p>
+                        <p style="margin: 0; color: #ccc;"><strong>Illustrative ±10% band:</strong> ₹ {prediction * 0.9:.2f}L – ₹ {prediction * 1.1:.2f}L</p>
                     </div>
                     """, 
                     unsafe_allow_html=True
                 )
+                st.caption("The ±10% band is a display convention, not a statistical confidence interval.")
                 
                 st.markdown("<br>", unsafe_allow_html=True)
                 with st.expander("Analysis: Why this price?", expanded=True):
@@ -125,8 +120,15 @@ if label_encoder is not None and columns is not None:
                     sens_data = []
                     for b in range(max(1, bhk-1), min(11, bhk+2)):
                         for ba in range(max(1, bath-1), min(11, bath+2)):
-                            f_sens = np.array([[loc_encoded, total_sqft, ba, b]])
-                            p_sens = selected_model.predict(f_sens)[0]
+                            p_sens = predict_price(
+                                selected_model,
+                                label_encoder,
+                                columns,
+                                location=location,
+                                total_sqft=total_sqft,
+                                bath=ba,
+                                bhk=b,
+                            )
                             sens_data.append({"BHK": b, "Bath": ba, "Price": p_sens})
                     
                     sens_df = pd.DataFrame(sens_data)
@@ -155,7 +157,7 @@ if label_encoder is not None and columns is not None:
                     )
                     # Format hover to show currency and nicer numbers
                     fig_sens.update_traces(hovertemplate='BHK: %{x}<br>Bath: %{legendgroup}<br>Price: ₹ %{y:.2f} Lakhs')
-                    st.plotly_chart(fig_sens, use_container_width=True)
+                    st.plotly_chart(fig_sens, width="stretch")
                     st.caption("Note: Square Footage and Location have the highest impact. BHK/Bath shifts are more subtle.")
             else:
                 st.markdown(
@@ -176,8 +178,11 @@ if label_encoder is not None and columns is not None:
             if 'model_choice' in locals() and model_choice == 'Decision Tree':
                 arch_display = "Decision Tree"
             col_m1.metric("Architecture", arch_display)
-            col_m2.metric("Accuracy (R²)", "76.0%")
-            col_m3.metric("Avg Error", "₹ 23.2 Lakhs")
+            col_m2.metric("Notebook-reported R²", "76.04%")
+            col_m3.metric("Notebook-reported MAE", "₹ 23.26 Lakhs")
+            st.caption(
+                "Historical notebook output; not independently reproduced because the training dataset is not committed."
+            )
             
             st.divider()
             
@@ -206,7 +211,7 @@ if label_encoder is not None and columns is not None:
                 )
                 fig_imp.update_layout(title='Feature Importances', template='plotly_dark', xaxis_title='Importance (%)', yaxis_title='')
                 fig_imp.update_traces(marker_line_color='rgba(0,0,0,0.3)', marker_line_width=1, hovertemplate='%{y}: %{x:.1f}%')
-                st.plotly_chart(fig_imp, use_container_width=True)
+                st.plotly_chart(fig_imp, width="stretch")
 
                 with st.expander("Impact Breakdown"):
                     for _, row in importance_df.iterrows():
@@ -221,16 +226,16 @@ if label_encoder is not None and columns is not None:
                 """
                 <div style="background: linear-gradient(135deg, rgba(0, 230, 118, 0.1), rgba(0, 0, 0, 0)); 
                             padding: 25px; border-radius: 12px; border: 1px solid rgba(0, 230, 118, 0.2); margin-bottom: 25px;">
-                    <h3 style="margin-top:0; color:#00e676; font-weight: 600;">🤖 Agentic Investment Advisor</h3>
+                    <h3 style="margin-top:0; color:#00e676; font-weight: 600;">🤖 Valuation Explanation</h3>
                     <p style="color:#e0e0e0; font-size:1.05em; margin-bottom:0; line-height: 1.6;">
-                        Our <b>LangGraph-powered AI</b> autonomously reasons about your property value. 
-                        It integrates the ML model's prediction with real-time market trends via RAG to synthesize a professional, structured investment recommendation.
+                        Generate a factual explanation of the local model estimate. Without a <code>GROQ_API_KEY</code>,
+                        GeoVal produces a deterministic local report. It has no live market feed and does not provide investment advice.
                     </p>
                 </div>
                 """, unsafe_allow_html=True
             )
             
-            if st.button("✨ Generate AI Advisory Report", type="primary", use_container_width=True):
+            if st.button("✨ Generate Valuation Notes", type="primary", width="stretch"):
                 with st.status("🤖 Agent processing workflow...", expanded=True) as status:
                     details = {
                         "location": location,
@@ -239,7 +244,7 @@ if label_encoder is not None and columns is not None:
                         "bhk": bhk
                     }
                     
-                    st.write("🔍 `[Node: Valuation]` Valuing property based on ML model...")
+                    st.write("🔍 Verifying the local model estimate...")
                     result = get_advisory(details)
                     
                     for step in result.get('steps', []):
@@ -265,7 +270,7 @@ if label_encoder is not None and columns is not None:
                     st.download_button(
                         label="📥 Download Advisory Report (.md)",
                         data=result['advisory_report'],
-                        file_name=f"PropMind_Agentic_Advisor_{location}.md",
+                        file_name=f"GeoVal_Notes_{location}.md",
                         mime="text/markdown",
-                        use_container_width=True
+                        width="stretch"
                     )

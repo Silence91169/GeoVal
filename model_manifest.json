@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "artifact_runtime": {
+    "python": "3.13",
+    "scikit_learn": "1.8.0",
+    "feature_columns": [
+      "location",
+      "total_sqft",
+      "bath",
+      "bhk"
+    ],
+    "encoded_location_count": 765
+  },
+  "artifacts": {
+    "columns.pkl": "957e263e1136849012db040ef10dabbd20fc512747252b6c2087dbf500ec31b6",
+    "decision_tree_model.pkl": "c3592bd377891f1d1aadf47449b4a3528ae8aaa2f6a8ac87740dbd8ffa283f57",
+    "label_encoder.pkl": "d54190b1ce5fef2b7c5df18463c18accfee561f89d7ebe19b39105511c95de2c",
+    "trained_model.pkl": "98a7ff992a630db7f5a608542fbf0a3e5a4d97900c1ce8bb057a27219cc4a152"
+  },
+  "historical_evaluation": {
+    "status": "reported_not_reproduced",
+    "source": "notebook/EDA_and_training.ipynb",
+    "random_forest": {
+      "r2": 0.7604,
+      "mae_lakhs": 23.26
+    },
+    "decision_tree": {
+      "r2": 0.5665,
+      "mae_lakhs": 28.68
+    },
+    "limitations": [
+      "The source data/housing.csv file is not committed.",
+      "The current artifact hashes are not recorded in the notebook output.",
+      "Target-derived outlier filtering was performed before the train/test split."
+    ]
+  }
+}
