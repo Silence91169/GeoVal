@@ -63,11 +63,11 @@ if label_encoder is not None and columns is not None:
         # Model selector: show Decision Tree option only if artifact exists
         model_choice = "Random Forest"
         if dt_model is not None:
-            model_choice = st.selectbox("� Model", ["Random Forest", "Decision Tree"], index=0)
+            model_choice = st.selectbox("Model", ["Random Forest", "Decision Tree"], index=0)
         else:
             st.caption("Using Random Forest (Decision Tree model not found)")
 
-        location = st.selectbox("�📍 Location", sorted(locations))
+        location = st.selectbox("📍 Location", sorted(locations))
         total_sqft = st.number_input("📏 Total Sqft", min_value=300, max_value=10000, value=1000, step=50)
         
         col_s1, col_s2 = st.columns(2)

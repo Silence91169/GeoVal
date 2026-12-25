@@ -128,7 +128,9 @@ Generated Chroma files and their unsourced static “market intelligence” were
 
 ## Deployment status
 
-The historical Streamlit URL, `https://geo-val.streamlit.app/`, redirected through Streamlit authentication when checked on 13 December 2026; it is not currently a verified public recruiter demo. Run locally using the steps above until a public deployment is deliberately configured and smoke-tested.
+On 25 December 2026, the historical deployment at `https://geo-val.streamlit.app/` failed while loading a tree model from an older entry point. The current local app passed the prediction test.
+
+For Streamlit Community Cloud, select this repository's `main` branch, `app.py` and Python 3.13. Use the pinned dependencies in `requirements.txt`. The serialized trees require scikit-learn 1.8.0. If an older deployment fails in `pickle.load`, check its source repository and runtime before replacing any model files. The current entry point uses `load_model_bundle()` to check each file before loading it.
 
 ## Contributors and attribution
 
