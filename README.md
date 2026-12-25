@@ -78,6 +78,8 @@ When enabled, the selected location and property inputs are sent to Groq. The AP
 
 ## Tests and audit
 
+The runtime audit reported [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) in Pillow 13.0.0 on 25 December 2026. The advisory listed no patched release. Tests still run when the audit fails, and the audit remains a required step for a successful workflow.
+
 ```bash
 python -m pip install -r requirements-dev.txt
 python -m pip_audit -r requirements.txt
